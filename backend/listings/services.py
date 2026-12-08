@@ -2,6 +2,7 @@
 Business logic lives here (not in views), so the API and the scraper
 share the same logic.
 """
+
 from django.db.models import Count, F
 
 from .models import Listing
@@ -25,9 +26,10 @@ def save_new_listings(records: list[dict]) -> tuple[int, int]:
     if not records:
         return 0, 0
 
-    # 1. Which listings are already stored? (only look at cities we are inserting)
     cities = {record["city"] for record in records}
-    existing_rows = Listing.objects.filter(city__in=cities).values_list("business_name", "city", "address")
+    existing_rows = Listing.objects.filter(city__in=cities).values_list(
+        "business_name", "city", "address"
+    )
     seen = {duplicate_key(*row) for row in existing_rows}
 
     # 2. Keep only the records we have not seen yet.
@@ -36,7 +38,7 @@ def save_new_listings(records: list[dict]) -> tuple[int, int]:
         key = duplicate_key(record["business_name"], record["city"], record["address"])
         if key in seen:
             continue
-        seen.add(key)  # also catches duplicates inside the same batch
+        seen.add(key)
         new_listings.append(Listing(**record))
 
     # 3. One bulk INSERT for everything new.
